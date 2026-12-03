@@ -1,8 +1,7 @@
 #include <stdio.h>
 #include <iostream>
-#include <string>
 #include <string_view>
-
+#include <fstream>
 
 enum TokenType
 {
@@ -40,13 +39,26 @@ private:
     void skipWhitespace();
 
 public:
-    Lexer(const std::string_view input);
+    Lexer(const std::string input);
     Token nextToken();
 };
 
-bool Lexer::hasEnded() const
+char Lexer::peek() const
+{
+    return 'a';
+}
+
+char Lexer::advance()
 {
 
+}
+
+void Lexer::skipWhitespace()
+{
+}
+
+bool Lexer::hasEnded() const
+{
     return currentIndex >= input.size();
 }
 
@@ -60,26 +72,49 @@ Token Lexer::nextToken()
         token.index = currentIndex;
         return token;
     }
-
     char sign = peek();
-
-    
-
     token.index = currentIndex;
     return token;
 }
 
 
-Lexer::Lexer(const std::string_view input)
+Lexer::Lexer(const std::string input)
 {
-    this->input = input;
+    this->input = std::string_view(input);
 }
 
 int main(int argc, char *argv[])
-{ 
-    if (argc > 1){
-        Lexer lexer = Lexer(argv[1]);
-        lexer.nextToken();
+{
+    bool has_file = false;
+    std::string path;
+    std::string raw_text;
+    if (argc > 1)
+    {
+        for (size_t i = 1; i < argc; i++)
+        {
+            if (std::string_view(argv[i]) == "--file")
+            {
+                has_file = true;
+                if(i+1 <= argc){
+                    path = argv[i + 1];
+                }
+            }
+        }
     }
+    else if(argc > 0)
+    {
+        raw_text = argv[1];
+    }
+    if(has_file)
+    {
+        std::ifstream file(path);
+        while (std::getline(file, raw_text))
+        {
+            std::cout << raw_text << std::endl;
+        }
+    }
+
+    Lexer lexer = Lexer(raw_text);
+    lexer.nextToken();
     return 0;
 }
