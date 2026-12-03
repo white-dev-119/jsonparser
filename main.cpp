@@ -24,6 +24,12 @@ struct Token
     TokenType type;
     std::string value;
     size_t index;
+
+    friend std::ostream& operator<<(std::ostream &os, const Token &a);
+};
+
+std::ostream& operator<<(std::ostream& os, const Token& a){
+
 };
 
 class Lexer
@@ -108,10 +114,12 @@ int main(int argc, char *argv[])
     if(has_file)
     {
         std::ifstream file(path);
-        while (std::getline(file, raw_text))
+        std::string text;
+        while (std::getline(file, text))
         {
-            std::cout << raw_text << std::endl;
+            raw_text += text;
         }
+        std::cout << raw_text << std::endl;
     }
 
     Lexer lexer = Lexer(raw_text);
