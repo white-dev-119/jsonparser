@@ -1,4 +1,17 @@
 {
     "string": "value",
-    "num": 1
+    "num": 123,
+    "num_min": -123,
+    "num_dot": 321.321,
+    "num_exp": 123.456e-2,
+    "false": false,
+    "true": true,
+    "null": null,
+    "nullt": null,
+    "t": [1, 2, 3],
+    "d": {
+        "a": 1,
+        "b": 2,
+        "c": 3
+    }
 }

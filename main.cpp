@@ -2,6 +2,7 @@
 #include <iostream>
 #include <string_view>
 #include <fstream>
+#include <cctype>
 
 enum TokenType
 {
@@ -16,7 +17,8 @@ enum TokenType
     TRUE,
     FALSE,
     NULL_VALUE,
-    END_OF_FILE
+    END_OF_FILE,
+    ERROR,
 };
 
 struct Token
@@ -24,19 +26,14 @@ struct Token
     TokenType type;
     std::string value;
     size_t index;
-
-    friend std::ostream& operator<<(std::ostream &os, const Token &a);
 };
 
-std::ostream& operator<<(std::ostream& os, const Token& a){
-
-};
 
 class Lexer
 {
 private:
     std::string_view input;
-    size_t currentIndex = 0;
+    size_t current_index = 0;
 
     bool hasEnded() const;
 
@@ -44,49 +41,222 @@ private:
     char advance();
     void skipWhitespace();
 
+    Token readString();
+    Token readNumber();
+    Token readLiteral();
+    Token readSingleChar(TokenType token_type);
+    std::string readDigits();
+
 public:
-    Lexer(const std::string input);
+    Lexer(const std::string_view input);
     Token nextToken();
 };
 
 char Lexer::peek() const
 {
-    return 'a';
+    return input.at(current_index);
 }
 
 char Lexer::advance()
 {
-
+    char sign = peek();
+    current_index++;
+    return sign;
 }
 
 void Lexer::skipWhitespace()
 {
+    while (!hasEnded() && std::isspace(peek()))
+    {
+        current_index++;
+    }
 }
 
 bool Lexer::hasEnded() const
 {
-    return currentIndex >= input.size();
+    return current_index >= input.size();
 }
 
-Token Lexer::nextToken()
+Token Lexer::readString()
 {
     Token token;
-    if (hasEnded())
+    token.index = current_index;
+    token.type = TokenType::STRING;
+    advance();
+    while (!hasEnded() && peek() != '"')
     {
-        token.type = TokenType::END_OF_FILE;
-        token.value = '\0';
-        token.index = currentIndex;
-        return token;
+        token.value += advance();
     }
-    char sign = peek();
-    token.index = currentIndex;
+    advance();
     return token;
 }
 
 
-Lexer::Lexer(const std::string input)
+std::string Lexer::readDigits()
 {
-    this->input = std::string_view(input);
+    std::string value;
+    while (!hasEnded() && isdigit(peek()))
+    {
+        value += advance();
+    }
+    return value;
+}
+
+Token Lexer::readNumber()
+{
+    Token token;
+    token.index = current_index;
+    token.type = TokenType::NUMBER;
+    bool leading_zero = false;
+    if (peek() == '-')
+    {
+        token.value += advance();
+    }
+    if(!hasEnded() && isdigit(peek()))
+    {
+        if(peek() == '0')
+        {
+            leading_zero = true;
+        }
+        token.value += advance();
+    }
+    else
+    {
+        token.type = TokenType::ERROR;
+        return token;
+    }
+    while (!hasEnded() && isdigit(peek()))
+    {
+        if(leading_zero)
+        {
+            token.type = TokenType::ERROR;
+            return token;
+        }
+        token.value += advance();
+    }
+    if (!hasEnded() && peek() == '.')
+    {
+        token.value += advance();
+        std::string digits = readDigits();
+        if(!digits.empty())
+        {
+            token.value += digits;
+        }
+        else
+        {
+            token.type = TokenType::ERROR;
+            return token;
+        }
+    }
+    if (!hasEnded() && (peek() == 'e' || peek() == 'E'))
+    {
+        token.value += advance();
+        if(!hasEnded() && (peek() == '-' || peek() == '+'))
+        {
+            token.value += advance();
+        }
+        std::string digits = readDigits();
+        if(!digits.empty())
+        {
+            token.value += digits;
+        }
+        else
+        {
+            token.type = TokenType::ERROR;
+            return token;
+        }
+    }
+    return token;
+}
+
+Token Lexer::readLiteral()
+{
+    Token token;
+    token.index = current_index;
+    std::string value;
+    while (!hasEnded() && std::islower(peek()))
+    {
+        value += advance();
+    }
+    token.value = value;
+    if (value == "false")
+    {
+        token.type = TokenType::FALSE;
+    }
+    else if (value == "true")
+    {
+        token.type = TokenType::TRUE;
+    }
+    else if (value == "null")
+    {
+        token.type = TokenType::NULL_VALUE;
+    }
+    else
+    {
+        token.type = TokenType::ERROR;
+    }
+    return token;
+}
+
+Token Lexer::readSingleChar(TokenType type)
+{
+    Token token;
+    token.type = type;
+    token.index = current_index;
+    token.value = advance();
+    return token;
+}
+
+Token Lexer::nextToken()
+{
+    skipWhitespace();
+    if (hasEnded())
+    {
+         return Token{TokenType::END_OF_FILE, "", current_index};
+    }
+    switch (peek())
+    {
+        case '"':
+            return readString();
+        case '-':
+        case '0':
+        case '1':
+        case '2':
+        case '3':
+        case '4':
+        case '5':
+        case '6':
+        case '7':
+        case '8':
+        case '9':
+            return readNumber();
+        case 'f':
+        case 't':
+        case 'n':
+            return readLiteral();
+        case '{':
+            return readSingleChar(TokenType::LEFT_BRACE);
+        case '}':
+            return readSingleChar(TokenType::RIGHT_BRACE);
+        case '[':
+            return readSingleChar(TokenType::LEFT_BRACKET);
+        case ']':
+            return readSingleChar(TokenType::RIGHT_BRACKET);
+        case ',':
+            return readSingleChar(TokenType::COMMA);
+        case ':':
+            return readSingleChar(TokenType::COLON);
+        default:
+            Token token;
+            token.type = TokenType::ERROR;
+            return token;
+    }
+}
+
+
+Lexer::Lexer(const std::string_view input)
+{
+    this->input = input;
 }
 
 int main(int argc, char *argv[])
@@ -119,10 +289,15 @@ int main(int argc, char *argv[])
         {
             raw_text += text;
         }
-        std::cout << raw_text << std::endl;
     }
 
     Lexer lexer = Lexer(raw_text);
-    lexer.nextToken();
+    Token current_token;
+    do
+    {
+        current_token = lexer.nextToken();
+        std::cout << current_token.value << std::endl;
+    }
+    while (current_token.type != TokenType::END_OF_FILE && current_token.type != TokenType::ERROR);
     return 0;
 }
